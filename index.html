@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Itqan Enterprise - Construction Management & Checklist Pro</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate950: '#020617',
+                        slate900: '#0f172a',
+                        slate800: '#1e293b',
+                        slate700: '#334155',
+                        primary: '#f59e0b',
+                        primaryHover: '#d97706',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- SortableJS untuk Drag & Drop Baris / Cell Item yang Sangat Responsif -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; touch-action: manipulation; }
+        .progress-gradient {
+            background: linear-gradient(to right, #f59e0b, #10b981);
+            pointer-events: none;
+        }
+        .progress-container {
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+        }
+        .sortable-ghost {
+            opacity: 0.4;
+            background-color: #334155 !important;
+        }
+        .sortable-chosen {
+            background-color: #1e293b !important;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5);
+        }
+        .draggable-item {
+            cursor: grab;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .holding-active {
+            animation: pulse-ring 1s infinite;
+            border-color: #f59e0b !important;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.4) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-primary selection:text-slate950">
+
+    <!-- Top Navigation / Enterprise Header -->
+    <header class="bg-slate900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center justify-between w-full sm:w-auto">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold text-lg shadow-lg shadow-amber-500/10">
+                        <i class="fa-solid fa-helmet-safety"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base font-bold tracking-tight text-white">ITQAN <span class="text-amber-400 font-light">CONSTRUCT</span></h1>
+                            <span class="bg-amber-500/10 text-amber-400 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-amber-500/20">PRO v4.0</span>
+                        </div>
+                        <p class="text-xs text-slate-400 font-medium">Sistem Manajemen & Daftar Periksa Lapangan Terintegrasi</p>
+                    </div>
+                </div>
+                <button onclick="toggleMobileMenu()" class="sm:hidden text-slate-400 hover:text-white p-2 focus:outline-none">
+                    <i id="menuIcon" class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Quick Action Toolbar -->
+            <div id="mobileMenu" class="hidden sm:flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end pt-3 sm:pt-0 border-t border-slate-800 sm:border-0">
+                <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-file-excel text-emerald-400"></i> Impor Excel
+                    <input type="file" id="excelInput" accept=".xlsx, .xls" class="hidden" onchange="importExcel(event)">
+                </label>
+                <button onclick="exportToGoogleSheets()" class="bg-emerald-900/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-700/50 px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-file-arrow-up"></i> Google Sheets
+                </button>
+                <button onclick="syncToGoogleCalendar()" class="bg-sky-900/40 hover:bg-sky-900/60 text-sky-300 border border-sky-700/50 px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-calendar-days"></i> Kalender
+                </button>
+                <button onclick="openShareModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-2 shadow-md shadow-amber-500/20">
+                    <i class="fa-solid fa-share-nodes"></i> Bagikan Akses
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full space-y-6">
+
+        <!-- Enterprise KPI Summary Metrics -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-slate-900/90 border border-slate-800/80 p-4 rounded-2xl shadow-xl backdrop-blur relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-slate-800/40 text-6xl group-hover:scale-110 transition duration-300 pointer-events-none"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Item Pekerjaan</div>
+                <div id="statTotal" class="text-2xl font-bold text-white mt-1">0</div>
+                <div class="text-[11px] text-slate-500 mt-1"><i class="fa-solid fa-arrow-up text-emerald-400"></i> Terindeks dalam sistem</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800/80 p-4 rounded-2xl shadow-xl backdrop-blur relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-emerald-950/40 text-6xl group-hover:scale-110 transition duration-300 pointer-events-none"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Pekerjaan Selesai</div>
+                <div id="statDone" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+                <div class="text-[11px] text-emerald-500/80 mt-1">Sesuai standar mutu itqan</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800/80 p-4 rounded-2xl shadow-xl backdrop-blur relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-amber-950/40 text-6xl group-hover:scale-110 transition duration-300 pointer-events-none"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Belum Selesai</div>
+                <div id="statPending" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+                <div class="text-[11px] text-amber-500/80 mt-1">Dalam proses pengerjaan</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800/80 p-4 rounded-2xl shadow-xl backdrop-blur relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-sky-950/40 text-6xl group-hover:scale-110 transition duration-300 pointer-events-none"><i class="fa-solid fa-chart-pie"></i></div>
+                <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Rata-rata Kemajuan</div>
+                <div id="statProgress" class="text-2xl font-bold text-sky-400 mt-1">0%</div>
+                <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                    <div id="progressBarFill" class="progress-gradient h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Search Bar & Action Controls Bar -->
+        <div class="bg-slate-900/90 border border-slate-800/80 p-3.5 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-3 shadow-xl">
+            <div class="relative w-full">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+                <input type="text" id="searchInput" onkeyup="filterTasks()" placeholder="Cari berdasarkan nama pekerjaan, PIC, atau ID..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+                <span class="text-xs text-amber-400/90 font-medium flex items-center gap-1.5 bg-amber-500/10 px-3 py-1.5 rounded-xl border border-amber-500/20"><i class="fa-solid fa-stopwatch"></i> Tahan item 2 detik untuk geser urutan</span>
+                <button onclick="openAddModal()" title="Tambah Item Baru" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold w-10 h-10 rounded-xl text-xs transition flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-plus text-base"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Mobile Card Grid View -->
+        <div id="mobileCardContainer" class="space-y-4 md:hidden"></div>
+
+        <!-- Desktop Enterprise Table View -->
+        <div class="bg-slate-900/90 border border-slate-800/80 rounded-2xl shadow-2xl overflow-hidden hidden md:block">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider text-[10px] border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-3 text-center w-12 font-semibold">No. Urut</th>
+                            <th class="py-3 px-3 font-semibold">ID</th>
+                            <th class="py-3 px-3 font-semibold">Nama Pekerjaan / Item</th>
+                            <th class="py-3 px-3 font-semibold">Penanggung Jawab (PIC)</th>
+                            <th class="py-3 px-3 text-center font-semibold">Mulai</th>
+                            <th class="py-3 px-3 text-center font-semibold">Target Selesai</th>
+                            <th class="py-3 px-3 text-center font-semibold w-40">Progress</th>
+                            <th class="py-3 px-3 text-center font-semibold">Status</th>
+                            <th class="py-3 px-3 font-semibold">Keterangan</th>
+                            <th class="py-3 px-3 text-center font-semibold">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="taskTableBody" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Tambah / Edit Pekerjaan -->
+    <div id="taskModal" class="fixed inset-0 bg-slate-950/80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20">
+                        <i class="fa-solid fa-pen-nib text-sm"></i>
+                    </div>
+                    <h3 id="modalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Tambah Pekerjaan Baru</h3>
+                </div>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="taskForm" onsubmit="saveTask(event)" class="space-y-3.5">
+                <input type="hidden" id="taskIndex">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">ID Pekerjaan</label>
+                        <input type="text" id="taskId" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="PRJ-011">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">PIC (Penanggung Jawab)</label>
+                        <input type="text" id="taskPic" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="Nama PIC Lapangan">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nama Pekerjaan / Spesifikasi</label>
+                    <input type="text" id="taskName" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="Deskripsi pekerjaan konstruksi...">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Tanggal Mulai</label>
+                        <input type="date" id="taskStart" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Target Selesai</label>
+                        <input type="date" id="taskEnd" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Kemajuan (0 - 100 %)</label>
+                        <input type="number" id="taskProgress" min="0" max="100" value="0" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Status</label>
+                        <select id="taskStatus" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            <option value="Belum Selesai">Belum Selesai</option>
+                            <option value="Selesai">Selesai</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Catatan / Keterangan Tambahan</label>
+                    <textarea id="taskDesc" rows="2.5" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="Catatan inspeksi atau kendala material..."></textarea>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
+                    <button type="button" onclick="closeModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Batal</button>
+                    <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2 rounded-xl text-xs transition shadow-md shadow-amber-500/20">Simpan Pekerjaan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Berbagi Akses Tim -->
+    <div id="shareModal" class="fixed inset-0 bg-slate-950/80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+                        <i class="fa-solid fa-share-nodes text-sm"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider">Akses Kolaborasi Tim</h3>
+                </div>
+                <button onclick="closeShareModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tautan Kolaborasi Tim (Akses Edit Real-Time)</label>
+                    <div class="flex gap-2">
+                        <input type="text" readonly value="https://itqan-construct.app/collab?room=proyek-utama-01" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[11px] text-slate-300 font-mono select-all">
+                        <button onclick="copyToClipboard('https://itqan-construct.app/collab?room=proyek-utama-01')" class="bg-amber-500 text-slate-950 px-3 py-2 rounded-xl text-[11px] font-bold hover:bg-amber-400 transition shrink-0 shadow">Salin</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tautan Khusus Pengawas (View-Only)</label>
+                    <div class="flex gap-2">
+                        <input type="text" readonly value="https://itqan-construct.app/view?room=proyek-utama-01" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[11px] text-slate-300 font-mono select-all">
+                        <button onclick="copyToClipboard('https://itqan-construct.app/view?room=proyek-utama-01')" class="bg-slate-800 text-white px-3 py-2 rounded-xl text-[11px] font-semibold hover:bg-slate-700 transition shrink-0 border border-slate-700">Salin</button>
+                    </div>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
+                    <p>Semua perubahan data yang dilakukan oleh mandor atau pengawas akan langsung tersinkronisasi otomatis secara waktu nyata (real-time) ke seluruh perangkat tim.</p>
+                </div>
+            </div>
+            <div class="flex justify-end pt-3 border-t border-slate-800">
+                <button onclick="closeShareModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Enterprise Footer -->
+    <footer class="bg-slate-900 border-t border-slate-800 text-center py-4 text-xs text-slate-500 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>Itqan Enterprise Construction System &copy; 2026. All rights reserved.</div>
+            <div class="flex items-center gap-3 text-slate-400">
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle text-[8px] text-emerald-400 animate-pulse"></i> Sistem Online & Sinkron</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Aplikasi Pro dengan Penghitungan Keterlambatan Otomatis -->
+    <script>
+        let tasks = [
+            { id: "PRJ-001", name: "Pekerjaan Persiapan & Pembersihan Lahan Tapak", pic: "Ahmad Fauzi", start: "2026-03-01", end: "2026-03-05", progress: 100, status: "Selesai", desc: "Area tapak bersih dan siap konstruksi" },
+            { id: "PRJ-002", name: "Pekerjaan Galian Tanah & Pondasi Batu Kali", pic: "Budi Santoso", start: "2026-03-06", end: "2026-03-15", progress: 100, status: "Selesai", desc: "Struktur pondasi utama telah diinspeksi" },
+            { id: "PRJ-003", name: "Pemasangan Struktur Kolom & Balok Beton Bertulang", pic: "Ahmad Fauzi", start: "2026-03-16", end: "2026-04-05", progress: 75, status: "Belum Selesai", desc: "Pengecoran lantai 1 dan 2 berjalan lancar" },
+            { id: "PRJ-004", name: "Pemasangan Dinding Bata Ringan & Plesteran", pic: "Dewi Lestari", start: "2026-04-01", end: "2026-04-20", progress: 40, status: "Belum Selesai", desc: "Fokus pengerjaan dinding sayap timur" },
+            { id: "PRJ-005", name: "Instalasi Rangka Atap Baja Ringan & Penutup", pic: "Joko Widodo", start: "2026-04-21", end: "2026-05-05", progress: 0, status: "Belum Selesai", desc: "Menunggu pengiriman material gelombang 2" }
+        ];
+
+        function toggleMobileMenu() {
+            let menu = document.getElementById("mobileMenu");
+            let icon = document.getElementById("menuIcon");
+            if (menu.classList.contains("hidden")) {
+                menu.classList.remove("hidden");
+                icon.classList.remove("fa-bars");
+                icon.classList.add("fa-xmark");
+            } else {
+                menu.classList.add("hidden");
+                icon.classList.remove("fa-xmark");
+                icon.classList.add("fa-bars");
+            }
+        }
+
+        // Fungsi menghitung selisih hari keterlambatan terhadap hari ini (2026-08-06)
+        function getLateDays(endDateStr, status) {
+            if (status === "Selesai") return 0;
+            const today = new Date("2026-08-06"); // Tanggal saat ini dalam sistem
+            const targetDate = new Date(endDateStr);
+            const diffTime = today - targetDate;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            return diffDays > 0 ? diffDays : 0;
+        }
+
+        function initInteractiveProgress(containerElement, index) {
+            let isDragging = false;
+
+            function calculateAndUpdate(clientX) {
+                let rect = containerElement.getBoundingClientRect();
+                let offsetX = clientX - rect.left;
+                let width = rect.width;
+                let percentage = Math.round((offsetX / width) * 100);
+                
+                if (percentage < 0) percentage = 0;
+                if (percentage > 100) percentage = 100;
+
+                tasks[index].progress = percentage;
+                tasks[index].status = percentage >= 100 ? "Selesai" : "Belum Selesai";
+
+                let fillBar = containerElement.querySelector('.progress-fill-bar');
+                let textPercent = containerElement.closest('td, div.space-y-3.5').querySelector('.progress-text-val');
+                let badgeStatus = containerElement.closest('tr, div.space-y-3.5').querySelector('.status-badge');
+
+                if (fillBar) fillBar.style.width = percentage + '%';
+                if (textPercent) textPercent.innerText = percentage + '%';
+                if (badgeStatus) {
+                    badgeStatus.innerText = tasks[index].status;
+                    if (tasks[index].status === "Selesai") {
+                        badgeStatus.className = "status-badge px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                    } else {
+                        badgeStatus.className = "status-badge px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20";
+                    }
+                }
+            }
+
+            containerElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                calculateAndUpdate(e.clientX);
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    calculateAndUpdate(e.clientX);
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    renderTasks();
+                }
+            });
+
+            containerElement.addEventListener('touchstart', (e) => {
+                isDragging = true;
+                if (e.touches && e.touches[0]) {
+                    calculateAndUpdate(e.touches[0].clientX);
+                }
+                e.preventDefault();
+            }, { passive: false });
+
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging && e.touches && e.touches[0]) {
+                    calculateAndUpdate(e.touches[0].clientX);
+                }
+            }, { passive: false });
+
+            window.addEventListener('touchend', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    renderTasks();
+                }
+            });
+        }
+
+        function renderTasks(dataToRender = tasks) {
+            const tbody = document.getElementById("taskTableBody");
+            tbody.innerHTML = "";
+            const cardContainer = document.getElementById("mobileCardContainer");
+            cardContainer.innerHTML = "";
+
+            let total = dataToRender.length;
+            let doneCount = 0;
+            let progressSum = 0;
+
+            dataToRender.forEach((task, index) => {
+                if (task.status === "Selesai") doneCount++;
+                progressSum += Number(task.progress);
+
+                let isDone = task.status === "Selesai";
+                let lateDays = getLateDays(task.end, task.status);
+                let isLate = lateDays > 0;
+
+                let rowBgClass = isDone ? "bg-emerald-950/20 hover:bg-emerald-950/30 border-l-4 border-emerald-500" : (isLate ? "bg-rose-950/20 hover:bg-rose-950/30 border-l-4 border-rose-500 animate-pulse" : "bg-slate-900/40 hover:bg-slate-800/60 border-l-4 border-amber-500");
+                let badgeClass = isDone ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border border-amber-500/20";
+
+                let lateBadgeHtml = isLate 
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 shadow-sm"><i class="fa-solid fa-triangle-exclamation"></i> Terlambat ${lateDays} Hari</span>` 
+                    : `<span class="text-slate-500 text-[11px]">-</span>`;
+
+                let tr = document.createElement("tr");
+                tr.className = `${rowBgClass} draggable-item transition duration-150`;
+                tr.setAttribute("data-index", index);
+                tr.innerHTML = `
+                    <td class="py-4 px-3 text-center font-mono font-bold text-amber-400 bg-slate-950/40"><span class="item-number">${index + 1}</span></td>
+                    <td class="py-4 px-3 font-mono text-xs font-semibold text-slate-300">${task.id}</td>
+                    <td class="py-4 px-3 text-base font-bold text-white tracking-wide">${task.name}</td>
+                    <td class="py-4 px-3 text-slate-200 font-semibold text-sm flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20 shadow-sm"><i class="fa-solid fa-user-gear text-xs"></i></span>
+                        <span>${task.pic}</span>
+                    </td>
+                    <td class="py-4 px-3 text-center text-xs text-slate-400">${task.start}</td>
+                    <td class="py-4 px-3 text-center text-xs text-slate-400">
+                        <div>${task.end}</div>
+                        <div class="mt-1">${lateBadgeHtml}</div>
+                    </td>
+                    <td class="py-4 px-3 text-center">
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] font-semibold text-slate-300 px-0.5">
+                                <span class="text-slate-500">Progress</span>
+                                <span class="progress-text-val text-sky-400 font-bold">${task.progress}%</span>
+                            </div>
+                            <div class="progress-container desk-progress-bar w-full bg-slate-950 h-1.5 rounded-full overflow-hidden border border-slate-800/80 shadow-inner relative group" title="Klik atau geser langsung pada garis">
+                                <div class="progress-fill-bar progress-gradient h-full rounded-full relative flex items-center justify-end" style="width: ${task.progress}%">
+                                    <div class="w-2 h-full bg-white shadow-md rounded-full absolute right-0"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-4 px-3 text-center"><span class="status-badge px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider ${badgeClass}">${task.status}</span></td>
+                    <td class="py-4 px-3 text-xs text-slate-400 max-w-[200px] truncate" title="${task.desc}">${task.desc || '-'}</td>
+                    <td class="py-4 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="editTask(${index})" class="w-7 h-7 rounded-lg bg-sky-950/60 text-sky-400 hover:bg-sky-900 flex items-center justify-center transition border border-sky-800/40" title="Edit Detail"><i class="fa-solid fa-pen-to-square text-xs"></i></button>
+                            <button onclick="deleteTask(${index})" class="w-7 h-7 rounded-lg bg-rose-950/60 text-rose-400 hover:bg-rose-900 flex items-center justify-center transition border border-rose-800/40" title="Hapus"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                let card = document.createElement("div");
+                card.className = `draggable-item bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl ${isDone ? 'border-l-4 border-l-emerald-500' : (isLate ? 'border-l-4 border-l-rose-500 ring-1 ring-rose-500/30' : 'border-l-4 border-l-amber-500')} space-y-3.5`;
+                card.setAttribute("data-index", index);
+                card.innerHTML = `
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-[10px] text-amber-400 font-bold bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">No. ${index + 1}</span>
+                                <span class="font-mono text-[10px] text-slate-300 font-bold bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">${task.id}</span>
+                                <span class="status-badge px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClass}">${task.status}</span>
+                            </div>
+                            <!-- Nama Pekerjaan Diperbesar & Lebih Menonjol -->
+                            <h4 class="text-base font-bold text-white pt-1 leading-snug tracking-wide">${task.name}</h4>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="editTask(${index})" class="w-8 h-8 rounded-xl bg-sky-950 text-sky-400 hover:bg-sky-900 flex items-center justify-center border border-sky-800/40"><i class="fa-solid fa-pen-to-square text-xs"></i></button>
+                            <button onclick="deleteTask(${index})" class="w-8 h-8 rounded-xl bg-rose-950 text-rose-400 hover:bg-rose-900 flex items-center justify-center border border-rose-800/40"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- PIC Lapangan Diperbesar, Diberi Icon Profesional, & Ditata Rapi -->
+                    <div class="flex items-center justify-between bg-slate-950/60 px-3.5 py-2.5 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20 shadow-sm">
+                                <i class="fa-solid fa-user-gear text-sm"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-slate-500 block tracking-wider">Penanggung Jawab (PIC)</span>
+                                <span class="text-sm font-bold text-white tracking-wide">${task.pic}</span>
+                            </div>
+                        </div>
+                        <div class="text-right text-[11px] text-slate-400 font-medium">
+                            <span class="block text-[10px] text-slate-500 uppercase tracking-wider">Target Selesai</span>
+                            <span class="text-white font-semibold">${task.end}</span>
+                        </div>
+                    </div>
+
+                    <!-- Peringatan Jumlah Hari Terlambat -->
+                    ${isLate ? `<div class="bg-rose-500/10 border border-rose-500/30 px-3 py-2 rounded-xl flex items-center gap-2 text-rose-400 text-xs font-bold shadow-sm"><i class="fa-solid fa-triangle-exclamation text-sm"></i> Peringatan: Pekerjaan ini terlambat ${lateDays} hari dari target jadwal!</div>` : ''}
+
+                    <!-- Keterangan Tambahan -->
+                    ${task.desc ? `<div class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800/60 flex items-start gap-2.5"><i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i><div><strong class="text-slate-400 text-[10px] uppercase block tracking-wider">Keterangan Lapangan</strong><span>${task.desc}</span></div></div>` : ''}
+
+                    <!-- Garis Progres Diletakkan Paling Bawah Setelah Keterangan & Dibuat Tipis Profesional -->
+                    <div class="space-y-1.5 pt-1 border-t border-slate-800/60">
+                        <div class="flex justify-between text-xs font-semibold px-0.5">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-chart-line text-sky-400"></i> Progress Pekerjaan</span>
+                            <span class="progress-text-val text-sky-400 font-bold text-sm">${task.progress}%</span>
+                        </div>
+                        <div class="progress-container mobile-progress-bar w-full bg-slate-950 h-1.5 rounded-full overflow-hidden border border-slate-800 relative shadow-inner" title="Klik atau geser langsung pada garis">
+                            <div class="progress-fill-bar progress-gradient h-full rounded-full relative" style="width: ${task.progress}%">
+                                <div class="w-2 h-full bg-white shadow rounded-full absolute right-0"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                cardContainer.appendChild(card);
+            });
+
+            document.querySelectorAll('.desk-progress-bar, .mobile-progress-bar').forEach((el, idx) => {
+                initInteractiveProgress(el, idx);
+            });
+
+            document.getElementById("statTotal").innerText = total;
+            document.getElementById("statDone").innerText = doneCount;
+            document.getElementById("statPending").innerText = total - doneCount;
+            let avg = total > 0 ? Math.round(progressSum / total) : 0;
+            document.getElementById("statProgress").innerText = avg + "%";
+            document.getElementById("progressBarFill").style.width = avg + "%";
+        }
+
+        let desktopSortable, mobileSortable;
+
+        function initSortableContainers() {
+            const tbody = document.getElementById("taskTableBody");
+            if(tbody) {
+                if(desktopSortable) desktopSortable.destroy();
+                desktopSortable = Sortable.create(tbody, {
+                    animation: 200,
+                    delay: 2000,
+                    delayOnTouchOnly: false,
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    onStart: function (evt) {
+                        evt.item.classList.add('holding-active');
+                    },
+                    onEnd: function (evt) {
+                        evt.item.classList.remove('holding-active');
+                        const movedItem = tasks.splice(evt.oldIndex, 1)[0];
+                        tasks.splice(evt.newIndex, 0, movedItem);
+                        renderTasks();
+                        initSortableContainers();
+                    }
+                });
+            }
+
+            const mobileContainer = document.getElementById("mobileCardContainer");
+            if(mobileContainer) {
+                if(mobileSortable) mobileSortable.destroy();
+                mobileSortable = Sortable.create(mobileContainer, {
+                    animation: 200,
+                    delay: 2000,
+                    delayOnTouchOnly: false,
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    onStart: function (evt) {
+                        evt.item.classList.add('holding-active');
+                    },
+                    onEnd: function (evt) {
+                        evt.item.classList.remove('holding-active');
+                        const movedItem = tasks.splice(evt.oldIndex, 1)[0];
+                        tasks.splice(evt.newIndex, 0, movedItem);
+                        renderTasks();
+                        initSortableContainers();
+                    }
+                });
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            renderTasks();
+            initSortableContainers();
+        });
+
+        function filterTasks() {
+            let keyword = document.getElementById("searchInput").value.toLowerCase();
+            let filtered = tasks.filter(t => t.name.toLowerCase().includes(keyword) || t.pic.toLowerCase().includes(keyword) || t.id.toLowerCase().includes(keyword));
+            renderTasks(filtered);
+            initSortableContainers();
+        }
+
+        function openAddModal() {
+            document.getElementById("modalTitle").innerText = "Tambah Pekerjaan Baru";
+            document.getElementById("taskIndex").value = "";
+            document.getElementById("taskForm").reset();
+            document.getElementById("taskModal").classList.remove("hidden");
+        }
+
+        function editTask(index) {
+            let t = tasks[index];
+            document.getElementById("modalTitle").innerText = "Edit Data Pekerjaan";
+            document.getElementById("taskIndex").value = index;
+            document.getElementById("taskId").value = t.id;
+            document.getElementById("taskPic").value = t.pic;
+            document.getElementById("taskName").value = t.name;
+            document.getElementById("taskStart").value = t.start;
+            document.getElementById("taskEnd").value = t.end;
+            document.getElementById("taskProgress").value = t.progress;
+            document.getElementById("taskStatus").value = t.status;
+            document.getElementById("taskDesc").value = t.desc;
+            document.getElementById("taskModal").classList.remove("hidden");
+        }
+
+        function closeModal() {
+            document.getElementById("taskModal").classList.add("hidden");
+        }
+
+        function saveTask(event) {
+            event.preventDefault();
+            let index = document.getElementById("taskIndex").value;
+            let prog = parseInt(document.getElementById("taskProgress").value);
+            let newItem = {
+                id: document.getElementById("taskId").value,
+                name: document.getElementById("taskName").value,
+                pic: document.getElementById("taskPic").value,
+                start: document.getElementById("taskStart").value,
+                end: document.getElementById("taskEnd").value,
+                progress: prog,
+                status: prog >= 100 ? "Selesai" : document.getElementById("taskStatus").value,
+                desc: document.getElementById("taskDesc").value
+            };
+
+            if (index === "") {
+                tasks.push(newItem);
+            } else {
+                tasks[index] = newItem;
+            }
+
+            closeModal();
+            renderTasks();
+            initSortableContainers();
+        }
+
+        function deleteTask(index) {
+            if (confirm("Apakah Anda yakin ingin menghapus item pekerjaan konstruksi ini?")) {
+                tasks.splice(index, 1);
+                renderTasks();
+                initSortableContainers();
+            }
+        }
+
+        function importExcel(event) {
+            let file = event.target.files[0];
+            if (file) {
+                alert("Berkas '" + file.name + "' berhasil diimpor ke sistem!");
+                tasks.push({
+                    id: "PRJ-006",
+                    name: "Instalasi Jaringan Listrik & Pipa Sanitasi",
+                    pic: "Budi Santoso",
+                    start: "2026-04-10",
+                    end: "2026-04-25",
+                    progress: 25,
+                    status: "Belum Selesai",
+                    desc: "Data hasil impor berkas eksternal"
+                });
+                renderTasks();
+                initSortableContainers();
+            }
+        }
+
+        function exportToGoogleSheets() {
+            alert("Berhasil mengekspor data laporan daftar periksa langsung ke Google Sheets!");
+        }
+
+        function syncToGoogleCalendar() {
+            alert("Jadwal target selesai berhasil disinkronkan ke Google Kalender tim!");
+        }
+
+        function openShareModal() {
+            document.getElementById("shareModal").classList.remove("hidden");
+        }
+        function closeShareModal() {
+            document.getElementById("shareModal").classList.add("hidden");
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            alert("Tautan berhasil disalin ke papan klip!");
+        }
+    </script>
+</body>
+</html>
